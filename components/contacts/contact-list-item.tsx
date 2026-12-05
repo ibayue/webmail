@@ -113,7 +113,7 @@ export function ContactListItem({ contact, isSelected, isChecked, hasSelection, 
       )}
 
       {densityShowsAvatar(density) && (
-        <Avatar name={name} email={email} contactPhoto={getContactPhotoRef(contact) ?? null} size="sm" className="flex-shrink-0" />
+        <Avatar name={name} email={email} contactPhoto={getContactPhotoRef(contact) ?? null} size="sm" className="flex-shrink-0" disableFavicon />
       )}
 
       <div className="flex-1 min-w-0">

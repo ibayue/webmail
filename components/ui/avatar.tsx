@@ -288,6 +288,8 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
   // A contact photo that downloaded but would not render (an SVG made inert,
   // corrupt bytes) falls through to the next source instead of an empty circle.
   const [failedContactPhoto, setFailedContactPhoto] = useState<string | null>(null);
+  // The picture whose load event has fired: the initials behind it give way.
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const senderFavicons = useSettingsStore((s) => s.senderFavicons);
   const faviconRefreshedAt = useFaviconRefreshStore((s) => s.refreshedAt);
   const contacts = useContactStore((s) => s.contacts);
@@ -368,6 +370,11 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
   const imgSrc = disableImages ? null : (photoSrc || faviconSrc);
   const isFavicon = imgSrc !== null && imgSrc === faviconSrc;
   const isBrand = imgSrc !== null && imgSrc === brandSrc;
+  const imageLoaded = imgSrc !== null && loadedSrc === imgSrc;
+  const initialsBackground = fallbackColor ?? accountColor ?? avatarColor(name, email);
+  // Favicons and brand logos keep the white backdrop (they are often
+  // transparent); everything else sits on the person's colour.
+  const avatarBackground = isFavicon || isBrand ? "#ffffff" : initialsBackground;
 
   const handleImgError = useCallback(() => {
     if (resolvedContactPhoto && imgSrc === resolvedContactPhoto) {
@@ -391,8 +398,6 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
     }
   }, [imgSrc, pluginAvatar, faviconDomain, resolvedContactPhoto, brandSrc, brandDomain, customAvatar, profilePic, setFailedBrand, setImgError, setPluginAvatarFailed]);
 
-  const initialsBackground = fallbackColor ?? accountColor ?? avatarColor(name, email);
-
   if (senderWarning) {
     return (
       <div
@@ -413,32 +418,42 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
     <div
       ref={observe}
       className={cn(
-        "rounded-full flex items-center justify-center font-semibold text-white overflow-hidden",
+        "relative rounded-full flex items-center justify-center font-semibold overflow-hidden",
         sizeClasses[size],
         className
       )}
       style={{
-        backgroundColor: imgSrc ? (isFavicon || isBrand ? "#ffffff" : "transparent") : initialsBackground,
-        color: imgSrc ? undefined : initialsColor(initialsBackground),
+        backgroundColor: avatarBackground,
+        color: initialsColor(avatarBackground),
       }}
       title={name || email}
     >
       {imgSrc ? (
-        <img
-          src={imgSrc}
-          alt=""
-          className="w-full h-full object-cover"
-          onError={handleImgError}
-          // /api/favicon and /api/bimi return a 1x1 transparent PNG (HTTP 200)
-          // when there is no icon, to avoid spamming the DevTools console with
-          // 404s. Detect that sentinel by naturalWidth and fall through.
-          onLoad={(e) => {
-            const img = e.currentTarget;
-            if ((isFavicon || isBrand) && img.naturalWidth <= 1) {
-              handleImgError();
-            }
-          }}
-        />
+        <>
+          {/* The letters and colour wait under the picture, so an image that
+              is still downloading doesn't leave a blank white disc. */}
+          {!imageLoaded && (
+            <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center">
+              {avatarInitials(name, email)}
+            </span>
+          )}
+          <img
+            src={imgSrc}
+            alt=""
+            className="relative w-full h-full object-cover"
+            onError={handleImgError}
+            // /api/favicon and /api/bimi return a 1x1 transparent PNG (HTTP 200)
+            // when there is no icon, to avoid spamming the DevTools console with
+            // 404s. Detect that sentinel by naturalWidth and fall through.
+            onLoad={(e) => {
+              const img = e.currentTarget;
+              setLoadedSrc(imgSrc);
+              if ((isFavicon || isBrand) && img.naturalWidth <= 1) {
+                handleImgError();
+              }
+            }}
+          />
+        </>
       ) : (
         avatarInitials(name, email)
       )}

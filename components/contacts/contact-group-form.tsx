@@ -158,7 +158,7 @@ export function ContactGroupForm({
                     )}>
                       {isSelected && <Check className="w-3 h-3" />}
                     </div>
-                    <Avatar name={cName} email={cEmail} size="sm" />
+                    <Avatar name={cName} email={cEmail} size="sm" disableFavicon />
                     <div className="flex-1 min-w-0">
                       <div className="text-sm font-medium truncate">{cName}</div>
                       {cEmail && (

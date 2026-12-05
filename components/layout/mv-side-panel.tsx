@@ -464,7 +464,7 @@ function ContactsPanel({ onClose }: { onClose: () => void }) {
             title={email || undefined}
             data-mv-panel-contact=""
           >
-            <Avatar name={name} email={email} size="md" className="h-9 w-9 shrink-0" />
+            <Avatar name={name} email={email} size="md" className="h-9 w-9 shrink-0" disableFavicon />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm">{name || email}</span>
               {name && email && <span className="block truncate text-xs text-muted-foreground">{email}</span>}

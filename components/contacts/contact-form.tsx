@@ -917,6 +917,7 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
                 fallbackColor={previewName || previewEmail ? undefined : "var(--color-muted-foreground)"}
                 size="lg"
                 className="!w-20 !h-20 !text-xl"
+                disableFavicon
               />
               <span
                 aria-hidden="true"

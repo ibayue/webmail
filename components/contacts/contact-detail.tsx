@@ -168,7 +168,7 @@ export function ContactDetail({ contact, onEdit, onDelete, onAddToGroup, onMerge
       <div data-window-top-row="" className={cn("border-b border-border", isMobile ? "px-4 py-4" : "px-6 py-6")}>
         <div className={cn("flex gap-4", isMobile ? "flex-col" : "flex-wrap items-start justify-between")}>
           <div className={cn("flex items-center gap-4 min-w-0 flex-1", !isMobile && "basis-60")}>
-            <Avatar name={name} email={email} contactPhoto={photo} size={isMobile ? "md" : "lg"} />
+            <Avatar name={name} email={email} contactPhoto={photo} size={isMobile ? "md" : "lg"} disableFavicon />
             <div className="min-w-0 flex-1">
               {/* A long name takes two lines, then ends in "…" with the whole name on hover. */}
               <h2 title={name || undefined} className={cn("font-semibold line-clamp-2 break-words", isMobile ? "text-lg" : "text-xl")}>{name || "-"}</h2>

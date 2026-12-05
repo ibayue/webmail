@@ -185,6 +185,20 @@ describe('Avatar', () => {
       expect(fetchBlob).not.toHaveBeenCalled();
     });
 
+    it('keeps the initials under a photo while it loads, not a blank white disc', () => {
+      const { container } = render(<Avatar name="Ann Lee" contactPhoto={{ uri: 'data:image/jpeg;base64,/9j/' }} />);
+      const root = container.firstElementChild as HTMLElement;
+      const photo = root.querySelector('img')!;
+      // The coloured letters are already painted under the photo.
+      expect(root.textContent).toBe('AL');
+      expect(root.style.backgroundColor).not.toBe('transparent');
+      expect(root.querySelector('span[aria-hidden="true"]')?.className).toContain('absolute');
+      // The photo sits above them and covers them once it renders.
+      expect(photo.className).toContain('relative');
+      fireEvent.load(photo);
+      expect(root.querySelector('span[aria-hidden="true"]')).toBeNull();
+    });
+
     it('looks a sender up among the contacts and downloads one copy for every avatar', async () => {
       useContactStore.setState({ contacts: [ann] });
       const { container } = render(
@@ -332,6 +346,19 @@ describe('Avatar', () => {
     const stamp = useFaviconRefreshStore.getState().refreshedAt;
     expect(stamp).toBeGreaterThan(0);
     expect(img()?.getAttribute('src')).toBe(`/api/favicon?domain=example.cz&v=${stamp}`);
+  });
+
+  it('shows initials while a favicon loads, then gives way to the icon', () => {
+    useFaviconRefreshStore.setState({ refreshedAt: 0 });
+    const { container } = render(<Avatar name="Jan" email="jan@example.cz" />);
+    const root = container.firstElementChild as HTMLElement;
+    const icon = root.querySelector('img')!;
+    expect(root.textContent).toBe('JA');
+
+    Object.defineProperty(icon, 'naturalWidth', { value: 32 });
+    fireEvent.load(icon);
+    expect(root.querySelector('span[aria-hidden="true"]')).toBeNull();
+    expect(root.textContent).toBe('');
   });
 
   // #903: no sender icons, and so no /api/favicon request, while third-party traffic is off.

@@ -32,7 +32,7 @@ export function DirectoryEntryDetail({ entry, onCompose, onAddToContacts, onPrin
   return (
     <div className="h-full overflow-y-auto">
       <div className="flex flex-col items-center gap-3 px-6 pt-10 pb-6 text-center border-b border-border">
-        <Avatar name={entry.name} email={entry.email} size="lg" />
+        <Avatar name={entry.name} email={entry.email} size="lg" disableFavicon />
         <div className="min-w-0 max-w-full">
           <h2 className="text-lg font-semibold break-words">{entry.name}</h2>
           {entry.type && (

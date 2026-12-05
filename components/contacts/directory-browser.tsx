@@ -270,7 +270,7 @@ export function DirectoryBrowser({
               >
                 {checked ? <CheckSquare className="w-4 h-4" /> : <Square className="w-4 h-4" />}
               </button>
-              <Avatar name={entry.name} email={entry.email} size="sm" className="flex-shrink-0" />
+              <Avatar name={entry.name} email={entry.email} size="sm" className="flex-shrink-0" disableFavicon />
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5 text-sm font-medium">
                   <span className="truncate">{entry.name}</span>
