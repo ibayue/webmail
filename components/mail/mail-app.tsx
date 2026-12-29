@@ -71,7 +71,7 @@ import { connectedAccountsGrew, unifiedEmptySummary } from "@/lib/unified-mailbo
 import { messagePriorityFromHeaders, type MessagePriority } from "@/lib/message-priority";
 import { LazyKeyboardShortcutsModal } from "@/components/lazy-keyboard-shortcuts-modal";
 import { lazyComponent } from "@/lib/lazy-component";
-import { useEmailStore, mailboxesInView, annotateScheduledEmails, annotateScheduledEmail, pendingInitialData, buildUnifiedAccountClients, unifiedScopeOptions, invalidateUnifiedMailboxes, captureViewToken, ArchiveMailboxNotFoundError, ensureArchiveMailbox, resolveSelectedEmails, resolveUnstampedEmailAccountId, resolveEmailBlobContext, resolveEmailActionContext, emailWriteSource, emailLinkSource, type EmailBlobContext, type EmailWriteSource, emptyFolderMovesToTrash, bulkDeleteIsPermanent, shouldConfirmBulkDelete, viewedFolder, isAggregateListView, removalFolder, canRemoveFromFolder, restoreBatchesFor, restoreBatchesForSelection, TrashMailboxNotFoundError, type EmailRestoreBatch , type CrossAccountMoveReceipt, moveFoldersFor, type MoveFolderUnavailableError } from "@/stores/email-store";
+import { useEmailStore, mailboxesInView, sourceRowMatcher, annotateScheduledEmails, annotateScheduledEmail, pendingInitialData, buildUnifiedAccountClients, unifiedScopeOptions, invalidateUnifiedMailboxes, captureViewToken, ArchiveMailboxNotFoundError, ensureArchiveMailbox, resolveSelectedEmails, resolveUnstampedEmailAccountId, resolveEmailBlobContext, resolveEmailActionContext, emailWriteSource, emailLinkSource, type EmailBlobContext, type EmailWriteSource, emptyFolderMovesToTrash, bulkDeleteIsPermanent, shouldConfirmBulkDelete, viewedFolder, isAggregateListView, removalFolder, canRemoveFromFolder, restoreBatchesFor, restoreBatchesForSelection, TrashMailboxNotFoundError, type EmailRestoreBatch , type CrossAccountMoveReceipt, moveFoldersFor, type MoveFolderUnavailableError } from "@/stores/email-store";
 import { useMoveFolders, useMoveUnavailableHint } from "@/hooks/use-move-folders";
 import { findDraftIdentityIdForLogin, listRowSource, resolveDraftSource, type DraftSource } from "@/lib/draft-source";
 import { useRemoveFromFolder } from "@/hooks/use-remove-from-folder";
@@ -123,7 +123,7 @@ import { archiveInboxTarget } from "@/lib/archive-inbox";
 import { confirmMailRemoval } from "@/lib/mail-removal-confirm";
 import { findNextUnreadIndex } from "@/lib/next-unread-email";
 import { useRefreshGesture } from "@/hooks/use-refresh-gesture";
-import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
+import { useListConfirmDialog } from "@/hooks/use-list-confirm-dialog";
 import { usePromptDialog } from "@/hooks/use-prompt-dialog";
 import { useBrowserNavigation, type NavSnapshot } from "@/hooks/use-browser-navigation";
 import { debug } from "@/lib/debug";
@@ -434,7 +434,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     if (showComposerRef.current && requestClose) requestClose(resolve);
     else resolve();
   }), []);
-  const { dialogProps: confirmDialogProps, confirm: confirmDialog } = useConfirmDialog();
+  const { dialogProps: confirmDialogProps, confirm: confirmDialog } = useListConfirmDialog();
   const { dialogProps: promptDialogProps, prompt: promptDialog } = usePromptDialog();
   const { showAppsModal, inlineApp, handleManageApps, handleInlineApp, closeInlineApp, closeAppsModal } = useSidebarApps();
   const [initialCheckDone, setInitialCheckDone] = useState(() => useAuthStore.getState().isAuthenticated && !!useAuthStore.getState().client);
@@ -3243,14 +3243,14 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       const fileFolder = data.fileInMailboxId ? composerFileTargets?.find(m => m.id === data.fileInMailboxId) : undefined;
       const fileWithOriginal = async () => {
         if (!fileFolder || !originalEmailId) return;
-        const auth = useAuthStore.getState();
-        const originalLogin = answeredSource?.clientAccountId ?? auth.activeAccountId ?? undefined;
+        // The logins as they were at the send, as `client` is: once the Undo
+        // time is over, another one may be the active one.
+        const originalLogin = answeredSource?.clientAccountId ?? activeAccountId ?? undefined;
         const originalClient = answeredSource?.clientAccountId ? loginClientOf(answeredSource.clientAccountId) : client;
         if (!originalClient) return;
         const originalAccountId = answeredSource?.accountId && answeredSource.accountId !== originalClient.getAccountId()
           ? answeredSource.accountId : undefined;
-        const sendLogin = data.localAccountId ?? auth.activeAccountId ?? undefined;
-        const sourceRow = composerSourceEmail?.id === originalEmailId ? composerSourceEmail : null;
+        const sendLogin = data.localAccountId ?? activeAccountId ?? undefined;
         const filed = await fileReplyWithOriginal({
           folder: fileFolder,
           client: originalClient,
@@ -3258,12 +3258,12 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
           reply: result.emailId ? { id: result.emailId, accountId: result.emailAccountId, sameLogin: sendLogin === originalLogin } : undefined,
           moveOriginal: async () => {
             const store = useEmailStore.getState();
-            const key = sourceRow ? emailKeyFor(sourceRow) : undefined;
             // In the list on screen: moved like any other move, so the row goes
-            // and plugins hear of it. Otherwise straight by its id.
-            if (store.emails.some(e => (key ? emailKeyFor(e) === key : e.id === originalEmailId))) {
-              return store.moveToMailboxCrossAware(client, originalEmailId, fileFolder.id, key);
-            }
+            // and plugins hear of it. Otherwise straight by its id. By login and
+            // account: another folder may be listed by now, whose ids are the same.
+            const row = originalLogin && store.emails.find(
+              sourceRowMatcher(store, originalEmailId, originalLogin, originalAccountId ?? originalClient.getAccountId()));
+            if (row) return store.moveToMailboxCrossAware(originalClient, originalEmailId, fileFolder.id, emailKeyFor(row));
             await originalClient.moveEmail(originalEmailId, fileFolder.originalId ?? fileFolder.id, originalAccountId);
             return true;
           },
@@ -3529,7 +3529,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     // account may hold an unrelated message under the same id.
     const { localAccountId, accountId } = resolveDraftSource(draft, {
       source,
-      aggregate: isAggregateListView(),
+      aggregate: isAggregateListView([draft]),
       mailbox: viewMailboxes.find(mb => mb.id === selectedMailbox),
       viewingAccountId,
       activeAccountId,
@@ -3596,7 +3596,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     if (!client) return;
     await closeOpenComposer();
     const { localAccountId, accountId } = resolveDraftSource(email, {
-      aggregate: isAggregateListView(),
+      aggregate: isAggregateListView([email]),
       mailbox: viewMailboxes.find(mb => mb.id === selectedMailbox),
       viewingAccountId,
       activeAccountId,
